@@ -37,24 +37,28 @@ final class AuthViewModel: ObservableObject {
             let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
             let result = try await Auth.auth().createUser(withEmail: cleanEmail, password: password)
 
-            if try await isUsernameTaken(name) {
-                try await result.user.delete()   // undo: remove the account we just made
-                errorMessage = "Username already taken"
-                return
-            }
-
-            let user = AppUser(id: result.user.uid, username: name, email: cleanEmail, createdAt: .now)
             do {
+                // Ensure the fresh Auth ID token is ready before Firestore checks security rules
+                _ = try await result.user.getIDToken(forcingRefresh: false)
+
+                if try await isUsernameTaken(name) {
+                    try? await result.user.delete()   // undo: remove the account we just made
+                    errorMessage = "Username already taken"
+                    return
+                }
+
+                let user = AppUser(id: result.user.uid, username: name, email: cleanEmail, createdAt: .now)
                 // Encode the struct like setData(from:) does, but await the server's answer
                 // so a failed write shows an error instead of failing silently
                 let data = try Firestore.Encoder().encode(user)
                 try await db.collection(AppConfig.usersCollection).document(user.id).setData(data)
+
+                currentUser = user
+                isLoggedIn = true
             } catch {
-                try? await result.user.delete()   // no profile saved → remove the half-made account
+                try? await result.user.delete()   // undo: remove the half-made account on any Firestore failure
                 throw error
             }
-            currentUser = user
-            isLoggedIn = true
         } catch {
             errorMessage = friendlyMessage(for: error)
         }
@@ -111,9 +115,12 @@ final class AuthViewModel: ObservableObject {
         return !snapshot.documents.isEmpty
     }
 
-    // Turns a Firebase Auth error into a short message a user understands
+    // Turns a Firebase Auth or Firestore error into a short message a user understands
     private func friendlyMessage(for error: Error) -> String {
         let nsError = error as NSError
+        if nsError.domain == FirestoreErrorDomain, nsError.code == FirestoreErrorCode.permissionDenied.rawValue {
+            return "Missing or insufficient Firestore permissions. Publish the security rules in Firebase Console → Firestore → Rules."
+        }
         guard nsError.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: nsError.code) else {
             return error.localizedDescription
         }
