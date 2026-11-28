@@ -75,10 +75,13 @@ struct SignUpView: View {
 
     // App logo, name and tagline shown at the top
     private var header: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "waveform.path.ecg")
-                .font(.system(size: 56))
-                .foregroundStyle(Theme.pulse)
+        VStack(spacing: 10) {
+            Image("AppLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 84, height: 84)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .shadow(color: Theme.pulse.opacity(0.3), radius: 10, x: 0, y: 5)
             Text("ConfPulse")
                 .font(.largeTitle.bold())
             Text("Never miss a deadline as a team")
