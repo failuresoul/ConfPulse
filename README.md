@@ -350,18 +350,13 @@ service cloud.firestore {
 5. Go to **Firestore Database ▸ Create database**. Use the database ID `(default)` and start in test mode, then publish the [security rules](#security-rules).
 
 ### 2. Xcode
-1. Click **File ▸ New ▸ Project ▸ iOS App** and fill in:
-   - Product Name `ConfPulse`
-   - Organization Identifier `com.confpulselab`
-   - Interface SwiftUI
-2. Set **Minimum Deployments** to **iOS 17.0**.
-3. Click **File ▸ Add Package Dependencies…**, enter `https://github.com/firebase/firebase-ios-sdk`, and add **FirebaseAuth** and **FirebaseFirestore** only.
-4. Delete Xcode's template `ContentView.swift`, `ConfPulseApp.swift`, `Assets.xcassets` and `Preview Content`.
-5. Drag the folders and files of this repo into the yellow **ConfPulse** group. Tick **Copy items if needed** and the **ConfPulse** target.
-   - Leave `README.md` out of the target.
-6. Add `GoogleService-Info.plist` to the same group, with the target ticked.
-7. Check that **Build Phases ▸ Copy Bundle Resources** contains `conferences.json`.
-8. Press **⌘R**.
+`ConfPulse.xcodeproj` is already included and pre-configured (iOS 17.0+, Bundle ID `com.confpulselab.ConfPulse`, Swift Package Manager dependency on `firebase-ios-sdk` for **FirebaseAuth** and **FirebaseFirestore**, and all source/resource build phases).
+
+1. Double-click **`ConfPulse.xcodeproj`** to open it in Xcode.
+2. Wait a moment for Xcode to automatically resolve and download the `firebase-ios-sdk` package (check the progress bar at the top of Xcode).
+3. If you are using your own Firebase project, replace `GoogleService-Info.plist` with the one downloaded in step 1.
+4. Choose an iOS 17+ Simulator (e.g. **iPhone 15** or **iPhone 16**) in the top toolbar and press **⌘R**.
+   - To run on a physical iPhone instead, select the **ConfPulse** target ▸ **Signing & Capabilities** and pick your Apple ID under **Team**.
 
 ---
 
