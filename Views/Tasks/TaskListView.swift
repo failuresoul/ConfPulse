@@ -4,6 +4,7 @@ struct TaskListView: View {
     let team: Team
     @StateObject private var viewModel: TaskViewModel
     @State private var showAdd = false
+    @State private var selectedTask: TaskItem?
 
     // Builds the view model for this team and the signed-in user
     init(team: Team, myUid: String) {
@@ -54,6 +55,9 @@ struct TaskListView: View {
         .sheet(isPresented: $showAdd) {
             AddTaskView(team: team, viewModel: viewModel)
         }
+        .sheet(item: $selectedTask) { task in
+            TaskDetailView(task: task, team: team, viewModel: viewModel)
+        }
         .onAppear { viewModel.start() }
         .onDisappear { viewModel.stop() }
     }
@@ -73,10 +77,14 @@ struct TaskListView: View {
         .padding(.vertical, 6)
     }
 
-    // One task row: tap the chip to cycle, swipe right to Start/Done, leader swipes left to delete
+    // One task row: tap row for details/edit, tap chip to cycle, swipe right to Start/Done, leader swipes left to delete
     private func row(_ task: TaskItem) -> some View {
         TaskRowView(task: task) {
             Task { await viewModel.cycleStatus(task) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            selectedTask = task
         }
         .swipeActions(edge: .leading) {
             if task.status == .todo {

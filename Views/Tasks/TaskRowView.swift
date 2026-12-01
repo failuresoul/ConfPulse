@@ -15,6 +15,12 @@ struct TaskRowView: View {
                 Text(task.title)
                     .font(.headline)
                     .strikethrough(task.status == .done)
+                if !task.details.isEmpty {
+                    Text(task.details)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
                 Label(task.dueDate.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
                     .font(.caption)
                     .foregroundStyle(isOverdue ? Color.red : Color.secondary)

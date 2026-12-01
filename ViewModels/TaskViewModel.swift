@@ -127,6 +127,36 @@ final class TaskViewModel: ObservableObject {
         }
     }
 
+    // Saves edits to an existing task (leader only)
+    func update(_ task: TaskItem, title: String, details: String,
+                assignedTo: String, assignedToName: String,
+                status: TaskStatus, dueDate: Date) async -> Bool {
+        guard let id = task.id else { return false }
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else {
+            errorMessage = "Please enter a title."
+            return false
+        }
+        guard !assignedTo.isEmpty else {
+            errorMessage = "Please choose who the task is for."
+            return false
+        }
+        do {
+            try await tasksRef.document(id).updateData([
+                "title": cleanTitle,
+                "details": details.trimmingCharacters(in: .whitespacesAndNewlines),
+                "assignedTo": assignedTo,
+                "assignedToName": assignedToName,
+                "status": status.rawValue,
+                "dueDate": Timestamp(date: dueDate)
+            ])
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     // Deletes one task (leader only)
     func delete(_ task: TaskItem) async {
         guard let id = task.id else { return }
