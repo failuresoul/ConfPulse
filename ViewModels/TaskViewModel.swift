@@ -71,25 +71,31 @@ final class TaskViewModel: ObservableObject {
         tasks.filter { $0.assignedToName == name }
     }
 
-    // Saves a new task with status "todo" (leader only)
-    func add(title: String, details: String, assignedTo: String, assignedToName: String, dueDate: Date) async -> Bool {
+    // Saves a new task with status "todo" for one or more selected members (leader only)
+    func add(title: String, details: String, assignees: [(uid: String, name: String)], dueDate: Date) async -> Bool {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty else {
             errorMessage = "Please enter a title."
             return false
         }
-        guard !assignedTo.isEmpty else {
-            errorMessage = "Please choose who the task is for."
+        guard !assignees.isEmpty else {
+            errorMessage = "Please choose at least one member."
             return false
         }
-        let task = TaskItem(id: nil, title: cleanTitle,
-                            details: details.trimmingCharacters(in: .whitespacesAndNewlines),
-                            assignedTo: assignedTo, assignedToName: assignedToName,
-                            status: .todo, dueDate: dueDate, createdAt: .now)
+        let cleanDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        let now = Date.now
+        let batch = db.batch()
         do {
-            let data = try Firestore.Encoder().encode(task)
-            _ = try await tasksRef.addDocument(data: data)
-            return true   // the listener adds it to the list
+            for member in assignees {
+                let task = TaskItem(id: nil, title: cleanTitle, details: cleanDetails,
+                                    assignedTo: member.uid, assignedToName: member.name,
+                                    status: .todo, dueDate: dueDate, createdAt: now)
+                let data = try Firestore.Encoder().encode(task)
+                let docRef = tasksRef.document()
+                batch.setData(data, forDocument: docRef)
+            }
+            try await batch.commit()
+            return true   // the listener adds the tasks to the list
         } catch {
             errorMessage = error.localizedDescription
             return false

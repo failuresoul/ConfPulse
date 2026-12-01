@@ -7,9 +7,19 @@ struct AddTaskView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var details = ""
-    @State private var assignee = ""
+    @State private var selectedAssignees: Set<String> = []
     @State private var dueDate = Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now
     @State private var isSaving = false
+
+    // Team members sorted alphabetically by username
+    private var sortedMembers: [(key: String, value: String)] {
+        team.memberNames.sorted { $0.value < $1.value }
+    }
+
+    // True when every team member is currently selected
+    private var allSelected: Bool {
+        !sortedMembers.isEmpty && selectedAssignees.count == sortedMembers.count
+    }
 
     var body: some View {
         NavigationStack {
@@ -19,13 +29,41 @@ struct AddTaskView: View {
                     TextField("Details", text: $details, axis: .vertical)
                         .lineLimit(3...6)
                 }
-                Section("Assignment") {
-                    Picker("Assign to", selection: $assignee) {
-                        // member.key is the uid, member.value is the username
-                        ForEach(team.memberNames.sorted { $0.value < $1.value }, id: \.key) { member in
-                            Text("@\(member.value)").tag(member.key)
+                Section {
+                    ForEach(sortedMembers, id: \.key) { member in
+                        let isSelected = selectedAssignees.contains(member.key)
+                        Button {
+                            if isSelected {
+                                selectedAssignees.remove(member.key)
+                            } else {
+                                selectedAssignees.insert(member.key)
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(isSelected ? Theme.pulse : .secondary)
+                                Text("@\(member.value)")
+                                    .foregroundStyle(.primary)
+                            }
                         }
+                        .buttonStyle(.plain)
                     }
+                } header: {
+                    HStack {
+                        Text("Assign to (\(selectedAssignees.count) selected)")
+                        Spacer()
+                        Button(allSelected ? "Clear" : "Select All") {
+                            if allSelected {
+                                selectedAssignees.removeAll()
+                            } else {
+                                selectedAssignees = Set(sortedMembers.map(\.key))
+                            }
+                        }
+                        .font(.caption.bold())
+                        .textCase(nil)
+                    }
+                }
+                Section("Deadline") {
                     DatePicker("Due", selection: $dueDate, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
                 }
                 if let message = viewModel.errorMessage {
@@ -40,22 +78,27 @@ struct AddTaskView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await save() } }
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty
+                                  || selectedAssignees.isEmpty || isSaving)
                 }
             }
             .onAppear {
                 viewModel.errorMessage = nil
-                if assignee.isEmpty { assignee = auth.currentUser?.id ?? team.leaderId }
+                if selectedAssignees.isEmpty {
+                    selectedAssignees.insert(auth.currentUser?.id ?? team.leaderId)
+                }
             }
         }
     }
 
-    // Saves the task and closes the sheet on success
+    // Saves the task for every selected member in one batch and closes the sheet on success
     private func save() async {
         isSaving = true
-        let saved = await viewModel.add(title: title, details: details, assignedTo: assignee,
-                                        assignedToName: team.memberNames[assignee] ?? "",
-                                        dueDate: dueDate)
+        let assignees = sortedMembers
+            .filter { selectedAssignees.contains($0.key) }
+            .map { (uid: $0.key, name: $0.value) }
+        let saved = await viewModel.add(title: title, details: details,
+                                        assignees: assignees, dueDate: dueDate)
         isSaving = false
         if saved { dismiss() }
     }
